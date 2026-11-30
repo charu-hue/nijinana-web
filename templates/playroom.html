@@ -209,6 +209,42 @@
     </div>
 
     <div
+      v-if="gameState?.pending_defense?.defender_sid === socketId"
+      class="absolute left-1/2 top-6 transform -translate-x-1/2 z-[85] bg-orange-600 text-white px-8 py-5 rounded-2xl font-bold shadow-[0_0_30px_rgba(255,140,0,0.8)] pointer-events-auto border-4 border-white text-center flex flex-col items-center max-w-xl"
+    >
+      <div class="text-xl">[[ gameState.pending_defense.message ]]</div>
+      <div class="text-sm mt-2 text-orange-100">
+        攻撃: [[ gameState.pending_defense.attacker_card_name ]] （[[
+        gameState.pending_defense.action_type === 'color_call' ?
+        'カラーコール' : 'アタック' ]]）
+      </div>
+      <div class="flex flex-col space-y-2 mt-4 w-full">
+        <button
+          v-for="opt in gameState.pending_defense.options"
+          :key="opt.kind + '_' + opt.liver_idx"
+          @click="resolveDefense(opt.kind, opt.liver_idx)"
+          class="bg-white text-orange-700 hover:bg-orange-100 px-6 py-2 rounded-full font-bold shadow cursor-pointer"
+        >
+          [[ opt.kind === 'block' ? 'ブロッカー' : '身代わり' ]]: [[
+          opt.card_name ]]
+        </button>
+        <button
+          @click="resolveDefense('none', null)"
+          class="bg-black hover:bg-gray-800 text-white px-6 py-2 rounded-full font-bold border-2 border-gray-400 shadow cursor-pointer"
+        >
+          発動しない（そのまま受ける）
+        </button>
+      </div>
+    </div>
+
+    <div
+      v-if="gameState?.pending_defense && gameState.pending_defense.defender_sid !== socketId"
+      class="absolute left-1/2 top-6 transform -translate-x-1/2 z-[85] bg-gray-800 text-white px-8 py-3 rounded-full font-bold shadow-lg pointer-events-none border-2 border-gray-500 animate-pulse"
+    >
+      相手がブロッカーを検討中…
+    </div>
+
+    <div
       v-if="showModal"
       class="absolute inset-0 bg-black bg-opacity-80 z-[60] flex flex-col items-center justify-center p-8 pointer-events-auto"
     >
@@ -298,9 +334,9 @@
       <div class="flex space-x-2">
         <button
           @click="proceedPhase"
-          :disabled="!isMyTurn || costSelectionMode || activeAttackerIndex !== null || gameState?.phase === 'end' || gameState?.pending_action"
+          :disabled="!isMyTurn || costSelectionMode || activeAttackerIndex !== null || gameState?.phase === 'end' || gameState?.pending_action || gameState?.pending_defense"
           class="px-4 py-2 rounded font-bold transition"
-          :class="isMyTurn && !costSelectionMode && gameState?.phase !== 'end' && !gameState?.pending_action ? 'bg-green-600 hover:bg-green-500 text-white shadow' : 'bg-gray-700 text-gray-500 cursor-not-allowed'"
+          :class="isMyTurn && !costSelectionMode && gameState?.phase !== 'end' && !gameState?.pending_action && !gameState?.pending_defense ? 'bg-green-600 hover:bg-green-500 text-white shadow' : 'bg-gray-700 text-gray-500 cursor-not-allowed'"
         >
           [[ gameState?.phase === 'end' ? 'ターン終了処理中...' :
           '次のフェイズへ ＞' ]]</button
@@ -803,7 +839,12 @@
       },
 
       playCard(index, fromZone = "hand") {
-        if (!this.isMyTurn || this.gameState?.pending_action) return;
+        if (
+          !this.isMyTurn ||
+          this.gameState?.pending_action ||
+          this.gameState?.pending_defense
+        )
+          return;
         if (fromZone === "set") this.closeModal();
         if (this.gameState.phase === "set" && fromZone === "hand") {
           if (this.getMyBoard().has_set_this_turn) {
@@ -933,11 +974,21 @@
               room_id: this.roomPassword,
               target_idx: oppIndex,
             });
-        } else {
+        } else if (!this.gameState?.pending_defense) {
           this.declareAttack(oppIndex);
         }
       },
       selectLiverAction(index) {
+        // 防御応答待ちのときは、自分の該当ライバーのクリックでも応答できる
+        if (
+          this.gameState?.pending_defense?.defender_sid === this.socketId
+        ) {
+          const opt = this.gameState.pending_defense.options.find(
+            (o) => o.liver_idx === index,
+          );
+          if (opt) this.resolveDefense(opt.kind, opt.liver_idx);
+          return;
+        }
         if (
           this.gameState?.pending_action?.player_sid === this.socketId &&
           this.gameState.pending_action.type === "my_liver_select"
@@ -956,7 +1007,8 @@
         if (
           this.isMyTurn &&
           this.gameState.phase === "action" &&
-          !this.gameState?.pending_action
+          !this.gameState?.pending_action &&
+          !this.gameState?.pending_defense
         ) {
           const liver = this.getMyBoard().livers[index];
           if (liver && liver.state === "stand") {
@@ -975,6 +1027,7 @@
           });
           return;
         }
+        if (this.gameState?.pending_defense) return;
         if (this.activeAttackerIndex !== null) {
           const oppColorCard =
             this.getOpponentBoard().color_zone[colorZoneIndex];
@@ -1016,6 +1069,13 @@
       cancelPendingAction() {
         this.socket.emit("cancel_pending_action", {
           room_id: this.roomPassword,
+        });
+      },
+      resolveDefense(choice, liverIdx) {
+        this.socket.emit("resolve_defense", {
+          room_id: this.roomPassword,
+          choice: choice,
+          liver_idx: liverIdx,
         });
       },
       cancelAction() {

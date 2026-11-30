@@ -402,6 +402,175 @@ def trigger_destroyed_in_battle_effects(room_id, destroyed_sid, destroyed_card_i
     process_pending_effects(room_id)
 
 
+# ==========================================
+# 防御応答（ブロッカー / 身代わり）ヘルパー
+# ==========================================
+def find_effect(card_id, trigger, eff_type):
+    """CARD_EFFECTS_DEF から (trigger, type) が一致する効果定義を1つ返す。"""
+    for eff in CARD_EFFECTS_DEF.get(card_id, []):
+        if eff.get("trigger") == trigger and eff.get("type") == eff_type:
+            return eff
+    return None
+
+
+def is_blocker_card(card_id):
+    """ブロッカー持ちカードか（trigger on_attacked / type blocker）。"""
+    return find_effect(card_id, "on_attacked", "blocker") is not None
+
+
+def compute_defense_options(game, def_sid, action_type, target_idx):
+    """攻撃/カラーコールを受けた側が選べる防御応答の候補を計算する。
+
+    - block: stand 状態のブロッカー持ちライバー。
+      NJ-BP01-053 等で cannot_action が付いたライバーはブロッカーを
+      発動できないため候補から除外する。
+    - sacrifice: 攻撃（アタック）時のみ。condition_state（通常 rest）状態の
+      sacrifice_self_to_cancel_attack 持ちライバーで、攻撃対象本人ではなく、
+      攻撃対象の名前が exclude_attacked_name と一致しない場合に候補になる。
+    """
+    def_board = game["board"][def_sid]
+    target_name = None
+    if (
+        action_type == "attack"
+        and target_idx is not None
+        and 0 <= target_idx < len(def_board["livers"])
+    ):
+        t_card = Card.query.get(def_board["livers"][target_idx]["id"])
+        target_name = t_card.name if t_card else None
+
+    options = []
+    for idx, liver in enumerate(def_board["livers"]):
+        card = Card.query.get(liver["id"])
+        card_name = card.name if card else liver["id"]
+        if (
+            liver.get("state") == "stand"
+            and not liver.get("cannot_action")
+            and is_blocker_card(liver["id"])
+        ):
+            options.append(
+                {
+                    "kind": "block",
+                    "liver_idx": idx,
+                    "card_id": liver["id"],
+                    "card_name": card_name,
+                }
+            )
+        if action_type == "attack":
+            sac = find_effect(
+                liver["id"],
+                "on_other_attacked",
+                "sacrifice_self_to_cancel_attack",
+            )
+            if (
+                sac is not None
+                and liver.get("state") == sac.get("condition_state", "rest")
+                and idx != target_idx
+                and sac.get("exclude_attacked_name") != target_name
+            ):
+                options.append(
+                    {
+                        "kind": "sacrifice",
+                        "liver_idx": idx,
+                        "card_id": liver["id"],
+                        "card_name": card_name,
+                    }
+                )
+    return options
+
+
+def resolve_battle(room_id, atk_sid, atk_idx, def_sid, def_idx):
+    """ライバー同士のバトルを解決する（攻撃者は rest 化済みの前提）。
+
+    パワーを比べ、低い方をログへ。同値は両方をログへ。
+    フィールドに残った側の「バトル勝利時」効果と、相手ターン中にバトルで
+    ログに置かれた側の効果（NJ-SD02-011 等）を従来どおり発火させる。
+    """
+    if room_id not in rooms_data or "game" not in rooms_data[room_id]:
+        return
+    game = rooms_data[room_id]["game"]
+    atk_board = game["board"][atk_sid]
+    def_board = game["board"][def_sid]
+    if not (0 <= atk_idx < len(atk_board["livers"])):
+        return
+    if not (0 <= def_idx < len(def_board["livers"])):
+        return
+    attacker = atk_board["livers"][atk_idx]
+    target = def_board["livers"][def_idx]
+    attacker_card = Card.query.get(attacker["id"])
+    target_card = Card.query.get(target["id"])
+    atk_power = ((attacker_card.power or 0) if attacker_card else 0) + attacker.get(
+        "temp_power", 0
+    )
+    def_power = ((target_card.power or 0) if target_card else 0) + target.get(
+        "temp_power", 0
+    )
+
+    if atk_power > def_power:
+        removed = def_board["livers"].pop(def_idx)
+        def_board["log"].append(removed["id"])
+        destroyed_id = removed["id"]
+        # フィールドに残った攻撃側の「バトル勝利時」効果 (SPコール含む)
+        trigger_battle_win_effects(room_id, atk_sid, attacker_card, atk_idx)
+        # 相手ターン中にバトルでログに置かれた側の効果 (NJ-SD02-011 等)
+        trigger_destroyed_in_battle_effects(room_id, def_sid, destroyed_id)
+    elif atk_power < def_power:
+        removed = atk_board["livers"].pop(atk_idx)
+        atk_board["log"].append(removed["id"])
+        # フィールドに残った防御側の「バトル勝利時」効果 (SPコール含む)
+        # ※防御側の効果発火時は def_idx がそのまま残っている
+        trigger_battle_win_effects(room_id, def_sid, target_card, def_idx)
+        # 攻撃側は自分のターン中にログに置かれたので
+        # on_destroyed_in_battle_in_opp_turn は発火しない
+    else:
+        # 同値: 両方をログに置く (勝者はいないので勝利時効果は発火しない)
+        removed_def = def_board["livers"].pop(def_idx)
+        def_board["log"].append(removed_def["id"])
+        removed_atk = atk_board["livers"].pop(atk_idx)
+        atk_board["log"].append(removed_atk["id"])
+        # 防御側は相手ターン中にバトルでログに置かれたので効果が発火しうる
+        trigger_destroyed_in_battle_effects(room_id, def_sid, removed_def["id"])
+
+
+def resolve_color_call(room_id, atk_sid, atk_idx, def_sid, target_idx):
+    """カラーコールを解決する（攻撃者は rest 化済みの前提）。
+
+    対象カラーを表にし、攻撃ライバーの色と一致すれば虹エリア扱いにして
+    「カラーコール成功時」効果を従来どおり発火させる。
+    """
+    if room_id not in rooms_data or "game" not in rooms_data[room_id]:
+        return
+    game = rooms_data[room_id]["game"]
+    atk_board = game["board"][atk_sid]
+    def_board = game["board"][def_sid]
+    if not (0 <= atk_idx < len(atk_board["livers"])):
+        return
+    if not (0 <= target_idx < len(def_board["color_zone"])):
+        return
+    attacker = atk_board["livers"][atk_idx]
+    attacker_card = Card.query.get(attacker["id"])
+    if attacker_card is None:
+        return
+    target_color = def_board["color_zone"][target_idx]
+    target_color["is_open"] = True
+    attacker_colors = parse_card_colors(attacker_card)
+    if target_color["color"] in attacker_colors:
+        target_color["is_rainbow"] = True
+        if attacker_card.id in CARD_EFFECTS_DEF:
+            color_effects = [
+                e
+                for e in CARD_EFFECTS_DEF[attacker_card.id]
+                if e.get("trigger") == "on_color_call_success"
+            ]
+            if color_effects:
+                game["pending_action"] = {
+                    "player_sid": atk_sid,
+                    "card_name": attacker_card.name,
+                    "effects_queue": color_effects.copy(),
+                    "source_liver_idx": atk_idx,
+                }
+                process_pending_effects(room_id)
+
+
 def check_game_end(room_id):
     if room_id not in rooms_data or "game" not in rooms_data[room_id]:
         return False
@@ -578,6 +747,7 @@ def on_toggle_ready(data):
                 "phase": "main",
                 "turn_count": 1,
                 "board": board,
+                "pending_defense": None,
             }
             emit(
                 "match_start",
@@ -596,6 +766,14 @@ def on_declare_action(data):
 
     if room_id in rooms_data and "game" in rooms_data[room_id]:
         game = rooms_data[room_id]["game"]
+        # 防御側の応答待ちの間は新しいアクション宣言を受け付けない
+        if game.get("pending_defense"):
+            emit(
+                "play_error",
+                {"message": "相手の応答待ちです。"},
+                to=sid,
+            )
+            return
         if game["turn_player_sid"] == sid and game["phase"] == "action":
             my_board = game["board"][sid]
             opp_sid = [s for s in rooms_data[room_id]["players"].keys() if s != sid][0]
@@ -624,15 +802,12 @@ def on_declare_action(data):
                 )
                 return
 
-            # TODO(ブロッカー未実装): 相手フィールドに stand 状態のブロッカー持ち
-            # ライバー (CARD_EFFECTS_DEF で trigger "on_attacked" / type "blocker"、
-            # 例: NJ-SD01-002, NJ-SD02-002 等) がいる場合、本来は相手にブロッカー
-            # 発動可否を確認すべきだが、対話UIが重いため自動発動は行わない。
-            # 手動対応は今後の課題とする。
-            # また on_attacked 系の sacrifice_self_to_cancel_attack
-            # (NJ-SD02-006, NJ-BP01-006: ヨコのこのカードをログに置くとバトル中止)
-            # も同様に自動化を見送っている。不完全な自動対話は入れない方針。
-            # ※SPコールはブロッカー等で中止されないため、この影響を受けない。
+            # ブロッカー / 身代わり（防御側の応答）は実装済み:
+            # 検証を通過したら compute_defense_options で候補を計算し、
+            # 候補がある場合は攻撃者だけを rest にして pending_defense を立て、
+            # 防御側の選択 (resolve_defense イベント) を待つ。
+            # 候補が無ければ従来どおり即時解決する。
+            # ※SPコールはブロッカー等で中止されないため、この応答の対象にはならない。
 
             if action_type == "attack":
                 if target_idx is None or not (
@@ -656,76 +831,187 @@ def on_declare_action(data):
                     )
                     return
 
-            attacker["state"] = "rest"
-            attacker_card = Card.query.get(attacker["id"])
-            atk_power = (attacker_card.power or 0) + attacker.get("temp_power", 0)
+            if action_type == "color_call":
+                if target_idx is None or not (
+                    0 <= target_idx < len(opp_board["color_zone"])
+                ):
+                    emit(
+                        "play_error",
+                        {"message": "カラーコールの対象が正しくありません。"},
+                        to=sid,
+                    )
+                    return
 
-            if action_type == "attack":
-                target = opp_board["livers"][target_idx]
-                target_card = Card.query.get(target["id"])
-                def_power = (target_card.power or 0) + target.get("temp_power", 0)
-
-                if atk_power > def_power:
-                    removed = opp_board["livers"].pop(target_idx)
-                    opp_board["log"].append(removed["id"])
-                    destroyed_id = removed["id"]
-                    # フィールドに残った攻撃側の「バトル勝利時」効果 (SPコール含む)
-                    trigger_battle_win_effects(
-                        room_id, sid, attacker_card, attacker_idx
-                    )
-                    # 相手ターン中にバトルでログに置かれた側の効果 (NJ-SD02-011 等)
-                    trigger_destroyed_in_battle_effects(
-                        room_id, opp_sid, destroyed_id
-                    )
-                elif atk_power < def_power:
-                    removed = my_board["livers"].pop(attacker_idx)
-                    my_board["log"].append(removed["id"])
-                    # フィールドに残った防御側の「バトル勝利時」効果 (SPコール含む)
-                    # ※防御側の効果発火時は target_idx がそのまま残っている
-                    trigger_battle_win_effects(
-                        room_id, opp_sid, target_card, target_idx
-                    )
-                    # 攻撃側は自分のターン中にログに置かれたので
-                    # on_destroyed_in_battle_in_opp_turn は発火しない
-                else:
-                    # 同値: 両方をログに置く (勝者はいないので勝利時効果は発火しない)
-                    removed_def = opp_board["livers"].pop(target_idx)
-                    opp_board["log"].append(removed_def["id"])
-                    removed_atk = my_board["livers"].pop(attacker_idx)
-                    my_board["log"].append(removed_atk["id"])
-                    # 防御側は相手ターン中にバトルでログに置かれたので効果が発火しうる
-                    trigger_destroyed_in_battle_effects(
-                        room_id, opp_sid, removed_def["id"]
-                    )
-
-            elif action_type == "color_call":
-                target_color = opp_board["color_zone"][target_idx]
-                target_color["is_open"] = True
-                attacker_colors = (
-                    attacker_card.color.replace(" ", "").split(",")
-                    if attacker_card.color
-                    else []
+            if action_type in ("attack", "color_call"):
+                options = compute_defense_options(
+                    game, opp_sid, action_type, target_idx
                 )
-                if target_color["color"] in attacker_colors:
-                    target_color["is_rainbow"] = True
-                    if attacker_card.id in CARD_EFFECTS_DEF:
-                        color_effects = [
-                            e
-                            for e in CARD_EFFECTS_DEF[attacker_card.id]
-                            if e.get("trigger") == "on_color_call_success"
-                        ]
-                        if color_effects:
-                            game["pending_action"] = {
-                                "player_sid": sid,
-                                "card_name": attacker_card.name,
-                                "effects_queue": color_effects.copy(),
-                                "source_liver_idx": attacker_idx,
-                            }
-                            process_pending_effects(room_id)
+                attacker["state"] = "rest"
+                if options:
+                    attacker_card = Card.query.get(attacker["id"])
+                    game["pending_defense"] = {
+                        "defender_sid": opp_sid,
+                        "attacker_sid": sid,
+                        "action_type": action_type,
+                        "attacker_idx": attacker_idx,
+                        "target_idx": target_idx,
+                        "attacker_card_id": attacker["id"],
+                        "attacker_card_name": attacker_card.name
+                        if attacker_card
+                        else attacker["id"],
+                        "options": options,
+                        "message": "攻撃を受けています。ブロッカーなどを発動しますか？",
+                    }
+                    emit("game_state_updated", game, to=room_id)
+                    return
+                if action_type == "attack":
+                    resolve_battle(room_id, sid, attacker_idx, opp_sid, target_idx)
+                else:
+                    resolve_color_call(
+                        room_id, sid, attacker_idx, opp_sid, target_idx
+                    )
 
         if check_game_end(room_id):
             return
         emit("game_state_updated", game, to=room_id)
+
+
+@socketio.on("resolve_defense")
+def on_resolve_defense(data):
+    room_id = data.get("room_id")
+    choice = data.get("choice")
+    liver_idx = data.get("liver_idx")
+    sid = request.sid
+
+    if room_id not in rooms_data or "game" not in rooms_data[room_id]:
+        return
+    game = rooms_data[room_id]["game"]
+    pending = game.get("pending_defense")
+    if not pending:
+        return
+    # 応答できるのは防御側本人だけ。それ以外からの応答は無視する。
+    if pending.get("defender_sid") != sid:
+        return
+
+    def_sid = sid
+    atk_sid = pending["attacker_sid"]
+    def_board = game["board"][def_sid]
+
+    if choice == "none":
+        # そのまま受ける: 元のアクションを解決する
+        game["pending_defense"] = None
+        if pending["action_type"] == "attack":
+            resolve_battle(
+                room_id,
+                atk_sid,
+                pending["attacker_idx"],
+                def_sid,
+                pending["target_idx"],
+            )
+        elif pending["action_type"] == "color_call":
+            resolve_color_call(
+                room_id,
+                atk_sid,
+                pending["attacker_idx"],
+                def_sid,
+                pending["target_idx"],
+            )
+    elif choice == "block":
+        opt = next(
+            (
+                o
+                for o in pending["options"]
+                if o.get("kind") == "block" and o.get("liver_idx") == liver_idx
+            ),
+            None,
+        )
+        # 候補に含まれていたか＋対象の状態を現在値で再検証する
+        if (
+            opt is None
+            or not isinstance(liver_idx, int)
+            or not (0 <= liver_idx < len(def_board["livers"]))
+        ):
+            emit(
+                "play_error",
+                {"message": "ブロッカーの対象が正しくありません。"},
+                to=sid,
+            )
+            return
+        liver = def_board["livers"][liver_idx]
+        if (
+            liver["id"] != opt["card_id"]
+            or liver.get("state") != "stand"
+            or liver.get("cannot_action")
+            or not is_blocker_card(liver["id"])
+        ):
+            emit(
+                "play_error",
+                {"message": "そのライバーはブロッカーを発動できません。"},
+                to=sid,
+            )
+            return
+        liver["state"] = "rest"
+        game["pending_defense"] = None
+        # カラーコールだった場合もカラーは開けず、攻撃者とバトルだけを行う
+        resolve_battle(room_id, atk_sid, pending["attacker_idx"], def_sid, liver_idx)
+    elif choice == "sacrifice":
+        opt = next(
+            (
+                o
+                for o in pending["options"]
+                if o.get("kind") == "sacrifice" and o.get("liver_idx") == liver_idx
+            ),
+            None,
+        )
+        if (
+            pending["action_type"] != "attack"
+            or opt is None
+            or not isinstance(liver_idx, int)
+            or not (0 <= liver_idx < len(def_board["livers"]))
+            or liver_idx == pending["target_idx"]
+        ):
+            emit(
+                "play_error",
+                {"message": "身代わりの対象が正しくありません。"},
+                to=sid,
+            )
+            return
+        liver = def_board["livers"][liver_idx]
+        sac = find_effect(
+            liver["id"], "on_other_attacked", "sacrifice_self_to_cancel_attack"
+        )
+        target_name = None
+        t_idx = pending["target_idx"]
+        if t_idx is not None and 0 <= t_idx < len(def_board["livers"]):
+            t_card = Card.query.get(def_board["livers"][t_idx]["id"])
+            target_name = t_card.name if t_card else None
+        if (
+            sac is None
+            or liver["id"] != opt["card_id"]
+            or liver.get("state") != sac.get("condition_state", "rest")
+            or sac.get("exclude_attacked_name") == target_name
+        ):
+            emit(
+                "play_error",
+                {"message": "そのライバーは身代わりを発動できません。"},
+                to=sid,
+            )
+            return
+        removed = def_board["livers"].pop(liver_idx)
+        def_board["log"].append(removed["id"])
+        game["pending_defense"] = None
+        # バトルは中止。攻撃者は rest のまま残り、勝敗効果は一切発火しない。
+    else:
+        emit(
+            "play_error",
+            {"message": "選択が正しくありません。"},
+            to=sid,
+        )
+        return
+
+    if check_game_end(room_id):
+        return
+    emit("game_state_updated", game, to=room_id)
 
 
 @socketio.on("set_card")
@@ -736,6 +1022,14 @@ def on_set_card(data):
 
     if room_id in rooms_data and "game" in rooms_data[room_id]:
         game = rooms_data[room_id]["game"]
+        # 防御側の応答待ちの間はセットできない
+        if game.get("pending_defense"):
+            emit(
+                "play_error",
+                {"message": "相手の応答待ちです。"},
+                to=sid,
+            )
+            return
         if game["turn_player_sid"] == sid and game["phase"] == "set":
             player_board = game["board"][sid]
             if not player_board.get("has_set_this_turn"):
@@ -766,6 +1060,14 @@ def on_play_card(data):
 
     if room_id in rooms_data and "game" in rooms_data[room_id]:
         game = rooms_data[room_id]["game"]
+        # 防御側の応答待ちの間はカードをプレイできない
+        if game.get("pending_defense"):
+            emit(
+                "play_error",
+                {"message": "相手の応答待ちです。"},
+                to=sid,
+            )
+            return
         if game["turn_player_sid"] == sid and game["phase"] == "main":
             player_board = game["board"][sid]
             target_zone = (
@@ -852,6 +1154,14 @@ def on_next_phase(data):
     room_id = data.get("room_id")
     if room_id in rooms_data and "game" in rooms_data[room_id]:
         game = rooms_data[room_id]["game"]
+        # 防御側の応答待ちの間はフェイズを進められない
+        if game.get("pending_defense"):
+            emit(
+                "play_error",
+                {"message": "相手の応答待ちです。"},
+                to=request.sid,
+            )
+            return
         phases = ["start", "main", "action", "set", "end"]
         current_idx = phases.index(game["phase"])
 
