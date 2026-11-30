@@ -1053,6 +1053,19 @@
     "is_iris_one": false
   },
   {
+    "id": "NJ-BP01-041",
+    "name": "椎名唯華",
+    "type": "LIVER",
+    "class": "ルナ",
+    "level": 1,
+    "power": 4000,
+    "color": "RED",
+    "text": "■このカードと同じ#を持つイベントを発動する際、フィールドのこのカードは2枚分のコストにできる。",
+    "image_url": "static/images/NJ-BP01-041.jpg",
+    "tags": ["#オカルト", "#ゲーマー", "#囚人", "#伝説", "#バンド"],
+    "is_iris_one": false
+  },
+  {
     "id": "NJ-BP01-042",
     "name": "椎名唯華",
     "type": "LIVER",
@@ -1079,6 +1092,19 @@
     "is_iris_one": false
   },
   {
+    "id": "NJ-BP01-053",
+    "name": "赤羽葉子のこわいはなし",
+    "type": "EVENT",
+    "class": "ルナ",
+    "level": 1,
+    "power": null,
+    "color": "",
+    "text": "■相手のライバー1枚を選ぶ。このターン中、選んだカードのパワー-2000し、さらに、攻撃とカラーコールができず、ブロッカーを発動できない。",
+    "image_url": "static/images/NJ-BP01-053.jpg",
+    "tags": ["#オカルト", "#ゲーマー", "#バンド"],
+    "is_iris_one": false
+  },
+  {
     "id": "NJ-BP01-054",
     "name": "憑依バトル",
     "type": "EVENT",
@@ -1088,6 +1114,19 @@
     "color": "",
     "text": "■パワーが異なるライバーを合計2枚選ぶ。2枚のうち、パワーの小さいライバーを1枚ログに置く。",
     "image_url": "static/images/NJ-BP01-054.jpg",
+    "tags": ["#オカルト", "#ゲーマー", "#囚人", "#伝説", "#バンド"],
+    "is_iris_one": false
+  },
+  {
+    "id": "NJ-BP01-055",
+    "name": "霊の導き",
+    "type": "EVENT",
+    "class": "ルナ",
+    "level": 2,
+    "power": null,
+    "color": "",
+    "text": "■自分のデッキをシャッフルし、デッキの上から1枚をログに置く。そのカードが「椎名唯華」のライバーの場合、登場させる。#ゲーマーを持つイベントの場合、発動する。",
+    "image_url": "static/images/NJ-BP01-055.jpg",
     "tags": ["#オカルト", "#ゲーマー", "#囚人", "#伝説", "#バンド"],
     "is_iris_one": false
   },

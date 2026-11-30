@@ -601,6 +601,48 @@ CARD_EFFECTS_DEF = {
             "message": "【任意】ログから「#ゲーマー」のイベントをデッキ下に戻して1枚引きますか？",
         }
     ],
+    "NJ-BP01-035": [  # 赤羽葉子
+        # ■このカードがバトルによってログに置かれた時、自分のログにLv3以上の
+        # #ゲーマー を持つイベント1枚を発動してもよい。その後、発動したイベントを
+        # デッキの下に置く。
+        # ※定義のみ追加。エンジン側の発火 (バトルでログに置かれたタイミングでの
+        #   起動) と解決処理は未実装のため今後の課題とする。
+        {
+            "trigger": "on_destroyed_in_battle",
+            "type": "cast_event_from_log_then_bottom",
+            "target": "my_log_select",
+            "condition_min_level": 3,
+            "condition_tag": "#ゲーマー",
+            "condition_card_type": "EVENT",
+            "message": "【任意】ログから発動するLv3以上の「#ゲーマー」イベントを選んでください",
+        }
+    ],
+    "NJ-BP01-041": [  # 椎名唯華
+        # 常時効果: ■このカードと同じ#を持つイベントを発動する際、
+        # フィールドのこのカードは2枚分のコストにできる。
+        # (コスト計算側での参照用に passive として定義。コスト処理への組み込みは今後)
+        {
+            "trigger": "passive",
+            "type": "double_cost_for_same_tag_event",
+            "message": "このカードと同じ#を持つイベントのコストとして2枚分にできる",
+        }
+    ],
+    "NJ-BP01-053": [  # 赤羽葉子のこわいはなし
+        {
+            "trigger": "on_play",
+            "type": "modify_power_and_restrict",
+            "target": "opp_liver_select",
+            "value": -2000,
+            "message": "パワー-2000し、攻撃とカラーコールをできなくする相手のライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-055": [  # 霊の導き
+        {
+            "trigger": "on_play",
+            "type": "shuffle_deck_top_to_log_spawn_or_cast",
+            "message": "デッキをシャッフルし、上から1枚をログに置きました",
+        }
+    ],
     "NJ-BP01-043": [  # 椎名唯華
         {
             "trigger": "on_play",
