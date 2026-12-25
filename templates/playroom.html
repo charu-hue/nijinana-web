@@ -209,6 +209,23 @@
     </div>
 
     <div
+      v-if="gameState?.pending_action?.player_sid === socketId && gameState?.pending_action?.type === 'candidate_select'"
+      class="absolute left-1/2 top-24 transform -translate-x-1/2 z-[86] bg-gray-800 text-white px-8 py-5 rounded-2xl font-bold shadow-2xl border-4 border-yellow-400 text-center flex flex-col items-center max-w-2xl"
+    >
+      <div class="text-lg mb-3">[[ gameState.pending_action.message ]]</div>
+      <div class="flex flex-wrap gap-2 justify-center">
+        <button
+          v-for="(cand, ci) in gameState.pending_action.candidates"
+          :key="ci"
+          @click="resolveCandidate(ci)"
+          class="bg-white text-gray-800 hover:bg-yellow-100 px-4 py-2 rounded-full font-bold shadow cursor-pointer text-sm"
+        >
+          [[ cand.label ]]
+        </button>
+      </div>
+    </div>
+
+    <div
       v-if="gameState?.pending_defense?.defender_sid === socketId"
       class="absolute left-1/2 top-6 transform -translate-x-1/2 z-[85] bg-orange-600 text-white px-8 py-5 rounded-2xl font-bold shadow-[0_0_30px_rgba(255,140,0,0.8)] pointer-events-auto border-4 border-white text-center flex flex-col items-center max-w-xl"
     >
@@ -225,8 +242,7 @@
           @click="resolveDefense(opt.kind, opt.liver_idx)"
           class="bg-white text-orange-700 hover:bg-orange-100 px-6 py-2 rounded-full font-bold shadow cursor-pointer"
         >
-          [[ opt.kind === 'block' ? 'ブロッカー' : '身代わり' ]]: [[
-          opt.card_name ]]
+          [[ opt.label || opt.card_name ]]
         </button>
         <button
           @click="resolveDefense('none', null)"
@@ -513,6 +529,12 @@
               <span
                 class="absolute top-0 left-0 bg-yellow-600 text-[9px] px-1 font-bold z-10"
                 >チャンネル</span
+              ><button
+                v-if="isMyTurn && gameState?.phase === 'main' && !gameState?.pending_action && !gameState?.pending_defense"
+                @click.stop="activateEffect('channel', 0)"
+                class="absolute bottom-0 left-0 right-0 bg-yellow-500 hover:bg-yellow-400 text-black text-[10px] font-bold z-10 cursor-pointer"
+              >
+                起動</button
               ><img
                 v-if="getCardData(getMyBoard()?.channel)?.image_url"
                 :src="getCardData(getMyBoard()?.channel).image_url"
@@ -528,6 +550,12 @@
               <span
                 class="absolute top-0 left-0 bg-purple-600 text-[9px] px-1 font-bold w-full text-center z-10"
                 >ステージ</span
+              ><button
+                v-if="isMyTurn && gameState?.phase === 'main' && !gameState?.pending_action && !gameState?.pending_defense && getMyBoard()?.stages.length > 0"
+                @click.stop="activateEffect('stage', 0)"
+                class="absolute bottom-0 left-0 right-0 bg-purple-500 hover:bg-purple-400 text-white text-[10px] font-bold z-10 cursor-pointer"
+              >
+                起動</button
               ><img
                 v-if="getMyBoard()?.stages.length > 0 && getCardData(getMyBoard().stages[0])?.image_url"
                 :src="getCardData(getMyBoard().stages[0]).image_url"
@@ -615,7 +643,14 @@
                 class="absolute inset-0 bg-purple-600 bg-opacity-60 flex items-center justify-center"
               >
                 <span class="text-white font-bold">コスト</span>
-              </div></template
+              </div>
+              <button
+                v-if="isMyTurn && gameState?.phase === 'main' && !gameState?.pending_action && !gameState?.pending_defense && !costSelectionMode"
+                @click.stop="activateEffect('liver', n-1)"
+                class="absolute bottom-0 left-0 right-0 bg-blue-500 hover:bg-blue-400 text-white text-[10px] font-bold z-10 cursor-pointer"
+              >
+                起動
+              </button></template
             >
           </div>
         </div>
@@ -738,10 +773,28 @@
         );
       },
       currentSelectedCost() {
-        return (
-          this.selectedCostHandIndices.length +
-          this.selectedCostFieldIndices.length
-        );
+        let total = this.selectedCostHandIndices.length;
+        const zone =
+          this.pendingPlayCardZone === "hand"
+            ? this.getMyBoard()?.hand
+            : this.getMyBoard()?.set_zone;
+        const played = zone
+          ? this.getCardData(zone[this.pendingPlayCardIndex])
+          : null;
+        for (const idx of this.selectedCostFieldIndices) {
+          const liver = this.getMyBoard()?.livers[idx];
+          let w = 1;
+          if (
+            liver?.id === "NJ-BP01-041" &&
+            played?.type === "EVENT" &&
+            (played.tags || []).some((t) =>
+              (this.getCardData(liver.id)?.tags || []).includes(t),
+            )
+          )
+            w = 2;
+          total += w;
+        }
+        return total;
       },
     },
     methods: {
@@ -925,6 +978,12 @@
         if (idx > -1) this.selectedCostFieldIndices.splice(idx, 1);
         else if (this.currentSelectedCost < this.requiredCost)
           this.selectedCostFieldIndices.push(index);
+        // 041の2枚分で超過したら取り消す
+        if (this.currentSelectedCost > this.requiredCost)
+          this.selectedCostFieldIndices.splice(
+            this.selectedCostFieldIndices.indexOf(index),
+            1,
+          );
       },
       confirmPlay() {
         if (this.currentSelectedCost !== this.requiredCost) return;
@@ -1066,6 +1125,19 @@
         });
         this.closeModal();
       },
+      resolveCandidate(index) {
+        this.socket.emit("resolve_target", {
+          room_id: this.roomPassword,
+          target_idx: index,
+        });
+      },
+      activateEffect(sourceKind, index) {
+        this.socket.emit("activate_effect", {
+          room_id: this.roomPassword,
+          source_kind: sourceKind,
+          index: index,
+        });
+      },
       cancelPendingAction() {
         this.socket.emit("cancel_pending_action", {
           room_id: this.roomPassword,
@@ -1103,9 +1175,19 @@
       });
       this.socket.on("game_state_updated", (game) => {
         this.gameState = game;
-        if (this.isMyTurn && this.gameState.phase === "end") {
+        if (
+          this.isMyTurn &&
+          this.gameState.phase === "end" &&
+          !this.gameState.pending_action &&
+          !this.gameState.pending_defense
+        ) {
           setTimeout(() => {
-            if (this.gameState && this.gameState.phase === "end") {
+            if (
+              this.gameState &&
+              this.gameState.phase === "end" &&
+              !this.gameState.pending_action &&
+              !this.gameState.pending_defense
+            ) {
               this.socket.emit("next_phase", { room_id: this.roomPassword });
             }
           }, 1000);

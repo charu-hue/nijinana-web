@@ -8,12 +8,19 @@ CARD_EFFECTS_DEF = {
     # -------------------------
     "NJ-SD01-001": [  # 月ノ美兎 (CHANNEL)
         {
-            "trigger": "on_battle_win",
+            "trigger": "on_my_liver_battle_win",
             "condition_per_turn": 1,
             "type": "open_opp_color",
             "target": "opp_color_zone_select",
             "message": "相手のカラーカードを1枚選んで表にしてください",
-        }
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["RED", "GREEN"],
+            "type": "cannot_color_call",
+            "target": "opp_liver_select",
+            "message": "このターン中カラーコールできない相手のライバーを選んでください",
+        },
     ],
     "NJ-SD01-002": [  # 静凛 (ブロッカー)
         {"trigger": "on_attacked", "type": "blocker"}
@@ -121,7 +128,23 @@ CARD_EFFECTS_DEF = {
             "type": "deck_to_log",
             "amount": 1,
             "message": "デッキの上から1枚をログに置きました",
-        }
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["BLUE", "PURPLE"],
+            "type": "deck_to_log",
+            "amount": 1,
+            "message": "デッキの上から1枚をログに置きました",
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["BLUE", "PURPLE"],
+            "condition_my_log_20_plus": True,
+            "type": "send_to_log",
+            "target": "opp_liver_select",
+            "condition_power_max": 4000,
+            "message": "ログに置くパワー4000以下の相手のライバーを選んでください",
+        },
     ],
     "NJ-SD02-002": [  # イブラヒム (ブロッカー)
         {"trigger": "on_attacked", "type": "blocker"}
@@ -141,10 +164,9 @@ CARD_EFFECTS_DEF = {
     "NJ-SD02-005": [  # イブラヒム
         {
             "trigger": "on_play",
-            "type": "reveal_deck_top",
+            "type": "reveal_top_buff_by_power_sum",
             "amount": 3,
-            "action": "modify_power_by_revealed_sum_and_bottom",
-            "message": "公開されたカードのパワー分アップし、デッキ下へ送りました",
+            "message": "公開されたライバーのパワー合計分アップし、デッキ下へ送りました",
         }
     ],
     "NJ-SD02-006": [  # エクス・アルビオ
@@ -198,7 +220,7 @@ CARD_EFFECTS_DEF = {
             "condition_my_log_20_plus": True,
             "type": "log_to_deck_bottom",
             "target": "my_log_select",
-            "amount": 2,
+            "select_count": 2,
             "condition_max_level": 2,
             "message": "【任意】デッキの下に戻すLv2以下のライバーを2枚まで選んでください",
         },
@@ -237,16 +259,18 @@ CARD_EFFECTS_DEF = {
             "condition_per_turn": 1,
             "type": "absorb_deck_top",
             "amount": 1,
+            "under_threshold": 3,
+            "threshold_effects": [
+                {"type": "send_stage_and_under_to_deck_bottom", "immediate": True},
+                {
+                    "type": "spawn_from_log",
+                    "target": "my_log_select",
+                    "condition_max_level": 4,
+                    "condition_name": "葛葉",
+                    "message": "【任意】ログからLv4以下の「葛葉」を選んで登場させてください",
+                },
+            ],
             "message": "デッキからカードを下に置きました",
-        },
-        {
-            "trigger": "on_activate_main",
-            "condition_under_cards_count": 3,
-            "type": "send_self_and_under_to_deck_bottom_and_spawn",
-            "target": "my_log_select",
-            "condition_max_level": 4,
-            "condition_name": "葛葉",
-            "message": "【任意】ログからLv4以下の「葛葉」を選んで登場させてください",
         },
     ],
     # -------------------------
@@ -257,13 +281,17 @@ CARD_EFFECTS_DEF = {
             "trigger": "on_my_liver_destroyed_in_opp_turn",
             "condition_per_turn": 1,
             "type": "absorb_destroyed_liver",
+            "under_threshold": 3,
+            "threshold_effects": [
+                {"type": "send_under_to_deck_bottom_and_draw_to_5", "immediate": True}
+            ],
             "message": "破壊されたライバーをこのカードの下に置きました",
         },
         {
-            "trigger": "on_my_liver_destroyed_in_opp_turn",
-            "condition_under_cards_count": 3,
-            "type": "send_under_to_deck_bottom_and_draw_to_5",
-            "message": "下のカードをデッキに戻し、手札が5枚になるようドローしました",
+            "trigger": "channel_trigger",
+            "trigger_colors": ["LIGHTBLUE"],
+            "type": "draw_to_5",
+            "message": "手札が5枚になるようドローしました",
         },
     ],
     "NJ-SD03-003": [  # 笹木咲 (ブロッカー)
@@ -360,13 +388,12 @@ CARD_EFFECTS_DEF = {
             "condition_per_turn": 1,
             "type": "discard_to_under_and_draw",
             "target": "my_hand_select",
+            "under_threshold": 3,
+            "threshold_effects": [
+                {"type": "send_stage_and_under_to_deck_bottom", "immediate": True},
+                {"type": "draw", "amount": 1, "immediate": True},
+            ],
             "message": "手札を1枚選んで下に置き、1枚引いてください",
-        },
-        {
-            "trigger": "on_activate_main",
-            "condition_under_cards_count": 3,
-            "type": "send_self_and_under_to_deck_bottom_and_draw",
-            "message": "自身と下のカードを戻し、カードを1枚引きました",
         },
     ],
     # -------------------------
@@ -375,11 +402,39 @@ CARD_EFFECTS_DEF = {
     "NJ-SD04-001": [  # 加賀美ハヤト (CHANNEL)
         {
             "trigger": "on_my_turn_end",
-            "type": "opp_open_my_color_to_stand_my_liver",
-            "target": "my_liver_select",
-            "condition_max_level": 1,
-            "message": "相手はあなたの裏のカラーを表にします。タテにする自分のLv1以下のライバーを選んでください",
-        }
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "相手に自分の裏カラーを表にさせて、Lv1以下をタテにする", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {
+                    "target": "candidate_select",
+                    "type": "flip_own_hidden_color",
+                    "candidate_source": {"source": "confirm", "options": []},
+                    "build_options_for": "own_hidden_colors",
+                    "message": "表にする自分の裏のカラーカードを選んでください",
+                },
+                {
+                    "target": "my_liver_select",
+                    "type": "stand_target",
+                    "condition_max_level": 1,
+                    "message": "タテにする自分のLv1以下のライバーを選んでください",
+                },
+            ],
+            "message": "加賀美ハヤトのターン終了時効果を発動しますか？",
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["ORANGE", "BLUE"],
+            "type": "open_opp_color",
+            "target": "opp_color_zone_select",
+            "message": "相手のカラーカードを1枚選んで表にしてください",
+        },
     ],
     "NJ-SD04-002": [  # 加賀美ハヤト (ブロッカー)
         {"trigger": "on_attacked", "type": "blocker"}
@@ -446,11 +501,15 @@ CARD_EFFECTS_DEF = {
     "NJ-SD04-013": [  # 夜見れな
         {
             "trigger": "on_destroyed_in_battle_in_opp_turn",
-            "type": "reveal_deck_top_to_spawn",
-            "amount": 3,
-            "condition_same_tags_as_self": True,
-            "condition_max_level": 2,
+            "type": "deck_top_spawn",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_top",
+                "amount": 3,
+                "filter": {"type": "LIVER", "same_tag_as_source": True, "max_level": 2},
+            },
             "spawn_state": "rest",
+            "bottom_rest_on_cancel": True,
             "message": "デッキから対象のライバーを選んでヨコで登場させてください",
         }
     ],
@@ -486,11 +545,26 @@ CARD_EFFECTS_DEF = {
             "trigger": "on_my_liver_color_call_success",
             "condition_field_tag": "#エンカウンター",
             "condition_opp_all_color_open": True,
-            "type": "sacrifice_self_to_spawn_from_log",
-            "target": "my_log_select",
-            "condition_max_level": 3,
-            "condition_tag": "#エンカウンター",
-            "message": "【任意】このステージを破棄して、ログから対象のライバーを登場させますか？",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "ステージをログに置いて登場させる", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {"type": "log_stage_self", "immediate": True},
+                {
+                    "type": "spawn_from_log",
+                    "target": "my_log_select",
+                    "condition_max_level": 3,
+                    "condition_tag": "#エンカウンター",
+                    "message": "ログからLv3以下の#エンカウンター ライバーを選んで登場させてください",
+                },
+            ],
+            "message": "アンコールステージをログに置いて、ログからライバーを登場させますか？",
         }
     ],
     # -------------------------
@@ -500,21 +574,32 @@ CARD_EFFECTS_DEF = {
         {
             "trigger": "on_activate_main",
             "condition_per_turn": 1,
-            "type": "rest_my_liver_to_buff_and_open_opp_color",
-            "target_cost": "my_liver_select",
-            "condition_cost_tag": "#弾丸",
-            "exclude_cost_name": "剣持刀也",
-            "target_buff": "my_liver_select",
-            "condition_buff_name": "剣持刀也",
-            "message": "ヨコにする味方と、強化する「剣持刀也」を順に選んでください",
-        }
+            "type": "rest_cost_then_buff",
+            "target": "my_liver_select",
+            "condition_tag": "#弾丸",
+            "exclude_name": "剣持刀也",
+            "message": "ヨコにする「剣持刀也」以外の#弾丸 ライバーを選んでください",
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["PURPLE"],
+            "type": "freeze_stand",
+            "target": "opp_liver_select",
+            "condition_state": "rest",
+            "message": "次のスタートフェイズにタテにならない相手のヨコのライバーを選んでください",
+        },
     ],
     "NJ-BP01-003": [  # 家長むぎ
         {
             "trigger": "on_play",
-            "type": "reveal_deck_top_to_hand",
-            "amount": 3,
-            "condition_tag": "#弾丸",
+            "type": "deck_top_to_hand",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_top",
+                "amount": 3,
+                "filter": {"type": "LIVER", "tag": "#弾丸"},
+            },
+            "bottom_rest_on_cancel": True,
             "message": "デッキから「#弾丸」を持つカードを選んで手札に加えてください",
         }
     ],
@@ -548,10 +633,11 @@ CARD_EFFECTS_DEF = {
     "NJ-BP01-016": [  # 月ノ美兎
         {
             "trigger": "on_stand",
-            "type": "opp_must_rest_own_liver",
-            "target": "opp_liver_select",
+            "player": "opponent",
+            "type": "rest_own_liver",
+            "target": "my_liver_select",
             "condition_state": "stand",
-            "message": "ヨコにする相手のタテのライバーを1枚選んでください",
+            "message": "月ノ美兎の効果: ヨコにする自分のタテのライバーを1枚選んでください",
         }
     ],
     "NJ-BP01-021": [  # 伏見ガク
@@ -559,12 +645,33 @@ CARD_EFFECTS_DEF = {
             "trigger": "on_my_liver_battle_win",
             "exclude_win_name": "伏見ガク",
             "condition_win_tag": "#弾丸",
-            "type": "sacrifice_self_and_discard_to_spawn_from_log",
-            "target_cost": "my_hand_select",
-            "target_spawn": "my_log_select",
-            "condition_max_level": 4,
-            "condition_name": "剣持刀也",
-            "message": "【任意】自身と手札1枚を破棄して、ログからLv4以下の「剣持刀也」を登場させますか？",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "自身と手札1枚をログに置いて登場させる", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {
+                    "type": "discard_then",
+                    "target": "my_hand_select",
+                    "then_effects": [
+                        {"type": "log_self", "immediate": True},
+                        {
+                            "type": "spawn_from_log",
+                            "target": "my_log_select",
+                            "condition_max_level": 4,
+                            "condition_name": "剣持刀也",
+                            "message": "ログからLv4以下の「剣持刀也」を選んで登場させてください",
+                        },
+                    ],
+                    "message": "ログに置く手札を1枚選んでください",
+                }
+            ],
+            "message": "伏見ガクの効果を発動しますか？",
         }
     ],
     "NJ-BP01-023": [  # 夕陽リリ
@@ -589,7 +696,15 @@ CARD_EFFECTS_DEF = {
         }
     ],
     "NJ-BP01-032": [  # 椎名唯華 (CHANNEL)
-        # ※CHANNELのトリガー効果は裏側の処理（エンジン）で対応します
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["RED", "ORANGE", "LIGHTBLUE"],
+            "type": "deck_top_to_log_check",
+            "immediate": True,
+            "shuffle": True,
+            "cast_event_tag": "#ゲーマー",
+            "message": "デッキをシャッフルし、上から1枚をログに置きました",
+        }
     ],
     "NJ-BP01-033": [  # 赤羽葉子
         {
@@ -601,20 +716,21 @@ CARD_EFFECTS_DEF = {
             "message": "【任意】ログから「#ゲーマー」のイベントをデッキ下に戻して1枚引きますか？",
         }
     ],
+    "NJ-BP01-034": [  # 赤羽葉子
+        {"trigger": "on_attacked", "type": "blocker"},
+    ],
     "NJ-BP01-035": [  # 赤羽葉子
-        # ■このカードがバトルによってログに置かれた時、自分のログにLv3以上の
+        # ■このカードがバトルによってログに置かれた時、自分のログにLv3以下の
         # #ゲーマー を持つイベント1枚を発動してもよい。その後、発動したイベントを
         # デッキの下に置く。
-        # ※定義のみ追加。エンジン側の発火 (バトルでログに置かれたタイミングでの
-        #   起動) と解決処理は未実装のため今後の課題とする。
         {
             "trigger": "on_destroyed_in_battle",
             "type": "cast_event_from_log_then_bottom",
             "target": "my_log_select",
-            "condition_min_level": 3,
+            "condition_max_level": 3,
             "condition_tag": "#ゲーマー",
             "condition_card_type": "EVENT",
-            "message": "【任意】ログから発動するLv3以上の「#ゲーマー」イベントを選んでください",
+            "message": "【任意】ログから発動するLv3以下の「#ゲーマー」イベントを選んでください",
         }
     ],
     "NJ-BP01-041": [  # 椎名唯華
@@ -646,18 +762,28 @@ CARD_EFFECTS_DEF = {
     "NJ-BP01-043": [  # 椎名唯華
         {
             "trigger": "on_play",
-            "type": "deck_to_log_and_check_event",
-            "condition_tag": "#ゲーマー",
-            "condition_card_type": "EVENT",
-            "alternative_action": "search_log_for_spirit_event",
-            "message": "デッキの上のカードをログに置きました",
+            "type": "deck_top_to_log_check",
+            "immediate": True,
+            "shuffle": True,
+            "cast_event_tag": "#ゲーマー",
+            "else_effects": [
+                {
+                    "type": "log_to_hand",
+                    "target": "my_log_select",
+                    "condition_name": "霊の導き",
+                    "condition_card_type": "EVENT",
+                    "message": "【任意】手札に加える「霊の導き」を選んでください",
+                }
+            ],
+            "message": "デッキをシャッフルし、上から1枚をログに置きました",
         }
     ],
     "NJ-BP01-054": [  # 憑依バトル
         {
             "trigger": "on_play",
             "type": "destroy_lower_power_of_two",
-            "target": "any_liver_select",
+            "target": "candidate_select",
+            "candidate_source": {"source": "any_liver", "filter": {"type": "LIVER"}},
             "select_count": 2,
             "condition_different_power": True,
             "message": "パワーが異なるライバーを2体選んでください(低い方がログへ)",
@@ -670,16 +796,6 @@ CARD_EFFECTS_DEF = {
             "target": "opp_liver_select",
             "select_count": 3,
             "message": "ログに置く相手のライバーを3体選んでください",
-        }
-    ],
-    "NJ-BP01-123": [  # 剣持刀也
-        {
-            "trigger": "on_play",
-            "type": "destroy_lower_power_of_two",
-            "target": "any_liver_select",
-            "select_count": 2,
-            "condition_different_power": True,
-            "message": "パワーが異なるライバーを2体選んでください(低い方がログへ)",
         }
     ],
 }
