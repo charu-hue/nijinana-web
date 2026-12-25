@@ -231,8 +231,8 @@
 
           if (this.channelCard) {
             // ★予約語対策：c.class ではなく c['class'] を使う
-            filtered = filtered.filter(
-              (c) => c["class"] === this.channelCard["class"],
+            filtered = filtered.filter((c) =>
+              this.classMatches(c["class"], this.channelCard["class"]),
             );
           } else {
             filtered = [];
@@ -242,6 +242,12 @@
       },
     },
     methods: {
+      classMatches(cardClass, channelClass) {
+        if (!cardClass || !channelClass) return false;
+        const cardClasses = String(cardClass).split("・");
+        const channelClasses = String(channelClass).split("・");
+        return cardClasses.some((c) => channelClasses.includes(c));
+      },
       selectMode(mode) {
         this.selectingMode = mode;
       },
@@ -256,7 +262,10 @@
             return alert("メインデッキにチャンネルカードは入れられません。");
 
           // ★予約語対策
-          if (this.channelCard && c["class"] !== this.channelCard["class"]) {
+          if (
+            this.channelCard &&
+            !this.classMatches(c["class"], this.channelCard["class"])
+          ) {
             return alert(
               `チャンネルカードのクラス(${this.channelCard["class"]})と一致しないカードは入れられません。`,
             );

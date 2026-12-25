@@ -789,6 +789,8 @@ def run_immediate_effect(room_id, pending, effect):
         _, idx, liver = _source_liver(game, pending)
         if liver is not None:
             liver["temp_power"] = liver.get("temp_power", 0) + effect.get("value", 0)
+            if effect.get("immune_opp_log"):
+                liver["immune_opp_log"] = True
     elif eff_type == "gain_all_colors_this_turn":
         _, idx, liver = _source_liver(game, pending)
         if liver is not None:
@@ -967,6 +969,39 @@ def run_immediate_effect(room_id, pending, effect):
         if cid and cid in board["log"] and len(board["livers"]) < 5:
             board["log"].remove(cid)
             spawn_liver(room_id, sid, cid, state="rest")
+    elif eff_type == "return_winner_to_hand":
+        # NJ-BP01-095: バトル勝利した相手ライバーを手札に戻す
+        winner_sid = ctx.get("winner_sid")
+        winner_idx = ctx.get("winner_idx")
+        winner_card_id = ctx.get("winner_card_id")
+        if winner_sid in game["board"]:
+            w_board = game["board"][winner_sid]
+            idx = None
+            if (
+                isinstance(winner_idx, int)
+                and 0 <= winner_idx < len(w_board["livers"])
+                and (not winner_card_id or w_board["livers"][winner_idx]["id"] == winner_card_id)
+            ):
+                idx = winner_idx
+            elif winner_card_id:
+                idx = next(
+                    (i for i, l in enumerate(w_board["livers"]) if l["id"] == winner_card_id),
+                    None,
+                )
+            if idx is not None:
+                w_board["hand"].append(w_board["livers"].pop(idx)["id"])
+    elif eff_type == "return_all_opp_same_level_as_discarded":
+        # NJ-BP01-118 大敗
+        discarded_id = ctx.get("discarded_card_id")
+        if discarded_id:
+            lv = card_level(discarded_id)
+            survivors = []
+            for liver in opp_board["livers"]:
+                if card_level(liver["id"]) == lv:
+                    opp_board["hand"].append(liver["id"])
+                else:
+                    survivors.append(liver)
+            opp_board["livers"] = survivors
     elif eff_type == "send_under_to_deck_bottom_and_draw_to_5":
         under = _under_cards(board, pending.get("source_card_id"))
         board["deck"].extend(under)
@@ -1195,6 +1230,13 @@ def trigger_destroyed_in_battle_effects(
                 "destroyed_card_id": destroyed_card_id,
                 "winner_sid": winner_sid,
                 "winner_idx": winner_idx,
+                "winner_card_id": (
+                    game["board"][winner_sid]["livers"][winner_idx]["id"]
+                    if winner_sid in game["board"]
+                    and isinstance(winner_idx, int)
+                    and 0 <= winner_idx < len(game["board"][winner_sid]["livers"])
+                    else None
+                ),
             },
         )
     return moved_under
@@ -1752,6 +1794,13 @@ def on_declare_action(data):
                 emit("play_error", {"message": "ヨコのライバーは行動できません。"}, to=sid)
                 return
             if attacker.get("cannot_action"):
+                emit(
+                    "play_error",
+                    {"message": "このライバーは効果により攻撃とカラーコールができません。"},
+                    to=sid,
+                )
+                return
+            if attacker.get("cannot_attack_or_color_call"):
                 emit(
                     "play_error",
                     {"message": "このライバーは効果により攻撃とカラーコールができません。"},
@@ -2316,6 +2365,7 @@ def on_next_phase(data):
                 liver.pop("all_colors", None)
                 liver.pop("cannot_block", None)
                 liver.pop("cannot_color_call", None)
+                liver.pop("cannot_attack_or_color_call", None)
                 liver.pop("immune_opp_log", None)
         if game["phase"] == "main":
             _trigger_main_start_effects(room_id)
@@ -2473,6 +2523,8 @@ def on_resolve_target(data):
             return False
         if conds.get("condition_power_max") is not None and effective_power(game, owner_sid, idx) > conds["condition_power_max"]:
             return False
+        if conds.get("condition_lacks_color") and conds["condition_lacks_color"] in liver_colors(game, owner_sid, idx):
+            return False
         return matches_filter(liver["id"], filt, source_card_id)
 
     def card_ok(card_id):
@@ -2528,6 +2580,8 @@ def on_resolve_target(data):
             t_liver["cannot_block"] = True
         elif eff_type == "cannot_color_call":
             t_liver["cannot_color_call"] = True
+        elif eff_type == "cannot_attack_or_color_call":
+            t_liver["cannot_attack_or_color_call"] = True
         elif eff_type == "rest_opp_liver":
             t_liver["state"] = "rest"
         else:
@@ -2797,6 +2851,11 @@ def on_resolve_target(data):
             if pending.get("remaining", 1) > 1 and my_board["hand"]:
                 pending["remaining"] -= 1
                 keep_pending = True
+        elif eff_type == "hand_to_deck_bottom":
+            my_board["deck"].append(my_board["hand"].pop(target_idx))
+            if pending.get("remaining", 1) > 1 and my_board["hand"]:
+                pending["remaining"] -= 1
+                keep_pending = True
         elif eff_type == "spawn_stage_from_hand":
             my_board["hand"].pop(target_idx)
             _play_stage(room_id, sid, card_id)
@@ -2945,6 +3004,31 @@ def _resolve_candidate(room_id, pending, cand, eff_type, conds, ctx):
             board["log"].append(cid)
             return True
         return False
+
+    if eff_type == "deck_top_reorder_choice":
+        # NJ-BP01-110: 上5枚をそのまま上か下へ（並び替え順の選択は簡略化）
+        amount = conds.get("amount", 5)
+        if cand.get("value") == "bottom":
+            top = board["deck"][:amount]
+            del board["deck"][:amount]
+            board["deck"].extend(top)
+        return True
+
+    if eff_type == "choose_hand_to_deck_zone":
+        # NJ-BP01-117: 手札3枚をデッキの上か下へ
+        zone = "hand_to_deck_bottom" if cand.get("value") == "bottom" else "hand_to_deck_top"
+        enqueue_effects(
+            room_id, sid,
+            [{
+                "type": zone,
+                "target": "my_hand_select",
+                "select_count": conds.get("select_count", 3),
+                "message": "デッキに置く手札を選んでください",
+            }],
+            card_name=pending.get("card_name", ""),
+            source_card_id=source_card_id,
+        )
+        return True
 
     if eff_type == "confirm_then":
         if cand.get("value") == "yes" and conds.get("then_effects"):
@@ -3106,7 +3190,7 @@ def _resolve_candidate(room_id, pending, cand, eff_type, conds, ctx):
                 board["deck"].insert(0, cid)
             rest = [
                 c for c in ctx.get("deck_top_ids", [])
-                if c in board["deck"]
+                if c != cid and c in board["deck"]
             ]
             for c in rest:
                 board["deck"].remove(c)
