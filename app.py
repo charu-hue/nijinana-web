@@ -280,6 +280,12 @@ def matches_filter(card_id, filt, source_card_id=None):
         return True
     info = card_info(card_id)
     tags = info.get("tags", [])
+    if "event_or_name" in filt:
+        if not (
+            info.get("type") == "EVENT"
+            or (info.get("type") == "LIVER" and info.get("name") == filt["event_or_name"])
+        ):
+            return False
     if "name" in filt and info.get("name") != filt["name"]:
         return False
     if "names" in filt and info.get("name") not in filt["names"]:
@@ -322,6 +328,8 @@ def conditions_to_filter(conds):
         filt["min_level"] = conds["condition_min_level"]
     if conds.get("condition_level_exact") is not None:
         filt["level_exact"] = conds["condition_level_exact"]
+    if conds.get("condition_levels"):
+        filt["levels"] = conds["condition_levels"]
     if conds.get("condition_same_tags_as_self"):
         filt["same_tag_as_source"] = True
     if conds.get("exclude_name"):
@@ -415,6 +423,23 @@ def process_pending_effects(room_id, advance=False):
     ) < 20:
         process_pending_effects(room_id)
         return
+    if next_effect.get("condition_my_log_has_names"):
+        log_names = {
+            card_info(cid).get("name")
+            for cid in game["board"][sid]["log"]
+            if card_info(cid).get("type") == "LIVER"
+        }
+        if not set(next_effect["condition_my_log_has_names"]) <= log_names:
+            process_pending_effects(room_id)
+            return
+    if next_effect.get("condition_field_names_any"):
+        field_names = {
+            card_info(l["id"]).get("name")
+            for l in game["board"][sid]["livers"]
+        }
+        if not field_names & set(next_effect["condition_field_names_any"]):
+            process_pending_effects(room_id)
+            return
     # 効果ごとの context をマージ
     if next_effect.get("context"):
         pending.setdefault("context", {}).update(next_effect["context"])
@@ -907,6 +932,41 @@ def run_immediate_effect(room_id, pending, effect):
             board["log"].append(src_id)
             for under_id in board.get("stage_under", {}).pop(src_id, []):
                 board["log"].append(under_id)
+    elif eff_type == "return_set_then_set":
+        # NJ-BP01-062 チャンネル起動: セットを手札に戻し、手札1枚をセット
+        if board["set_zone"]:
+            board["hand"].append(board["set_zone"].pop(0))
+            enqueue_effects(
+                room_id, sid,
+                [{
+                    "type": "set_from_hand",
+                    "target": "my_hand_select",
+                    "message": "セットエリアに置く手札を選んでください",
+                }],
+                card_name=pending.get("card_name", ""),
+                source_card_id=pending.get("source_card_id"),
+            )
+    elif eff_type == "opp_flip_controller_color":
+        # NJ-BP01-088: 相手に自分のカラーカード1枚を表にさせる
+        enqueue_effects(
+            room_id, opp_sid,
+            [{
+                "target": "candidate_select",
+                "type": "flip_controller_color",
+                "candidate_source": {"source": "confirm", "options": []},
+                "message": "表にする相手（効果使用者）のカラーカードを選んでください",
+                "context": {"controller_sid": sid},
+                "build_options_for": "controller_hidden_colors",
+            }],
+            card_name=pending.get("card_name", ""),
+            source_card_id=pending.get("source_card_id"),
+        )
+    elif eff_type == "respawn_destroyed_liver":
+        # NJ-BP01-089: バトルでログに置かれたライバーをヨコで登場
+        cid = ctx.get("destroyed_card_id")
+        if cid and cid in board["log"] and len(board["livers"]) < 5:
+            board["log"].remove(cid)
+            spawn_liver(room_id, sid, cid, state="rest")
     elif eff_type == "send_under_to_deck_bottom_and_draw_to_5":
         under = _under_cards(board, pending.get("source_card_id"))
         board["deck"].extend(under)
@@ -1439,11 +1499,13 @@ def resolve_color_call(room_id, atk_sid, atk_idx, def_sid, target_idx):
                 room_id, atk_sid, effects, card_name=attacker_card.name,
                 source_liver_idx=atk_idx, source_card_id=attacker_card.id,
             )
-        # 自分のステージ等の「自分のライバーがカラーコール成功時」(SD04-016)
-        sources = list(atk_board.get("stages", []))
+        # 自分のライバー/ステージ/チャンネルの「自分のライバーが
+        # カラーコール成功時」(SD04-016、NJ-BP01-068/072/075/078)
+        sources = [(l["id"], i) for i, l in enumerate(atk_board["livers"])]
+        sources += [(s, None) for s in atk_board.get("stages", [])]
         if atk_board.get("channel"):
-            sources.append(atk_board["channel"])
-        for src_id in sources:
+            sources.append((atk_board["channel"], None))
+        for src_id, src_idx in sources:
             for eff in CARD_EFFECTS_DEF.get(src_id, []):
                 if eff.get("trigger") != "on_my_liver_color_call_success":
                     continue
@@ -1453,9 +1515,14 @@ def resolve_color_call(room_id, atk_sid, atk_idx, def_sid, target_idx):
                     c["is_open"] or c["is_rainbow"] for c in def_board["color_zone"]
                 ):
                     continue
+                if eff.get("condition_per_turn") and not _once_per_turn_ok(
+                    game, atk_sid, src_id, "on_my_liver_color_call_success"
+                ):
+                    continue
                 enqueue_effects(
                     room_id, atk_sid, [eff],
                     card_name=card_info(src_id).get("name", src_id),
+                    source_liver_idx=src_idx,
                     source_card_id=src_id,
                 )
 
@@ -2151,6 +2218,8 @@ def on_activate_effect(data):
         if eff.get("condition_under_cards_count") is not None:
             if len(_under_cards(board, source_card_id)) < eff["condition_under_cards_count"]:
                 continue
+        if eff.get("condition_requires_set_zone") and not board.get("set_zone"):
+            continue
         if eff.get("condition_field_tag"):
             count = sum(
                 1 for l in board["livers"]
@@ -2606,6 +2675,9 @@ def on_resolve_target(data):
                     source_liver_idx=pending.get("source_liver_idx"),
                     source_card_id=source_card_id, context=dict(ctx),
                 )
+        if eff_type == "open_opp_color" and pending.get("remaining", 1) > 1:
+            pending["remaining"] -= 1
+            keep_pending = True
         is_valid = True
 
     # ---------- 自分ログ選択 ----------
@@ -2674,6 +2746,9 @@ def on_resolve_target(data):
             cast_event_from_log(room_id, sid, target_idx)
         elif eff_type == "log_to_hand":
             my_board["hand"].append(my_board["log"].pop(target_idx))
+        elif eff_type == "spawn_stage_from_log":
+            my_board["log"].pop(target_idx)
+            _play_stage(room_id, sid, card_id)
         elif eff_type == "log_to_set":
             popped = my_board["log"].pop(target_idx)
             if my_board["set_zone"]:

@@ -1306,4 +1306,279 @@ CARD_EFFECTS_DEF = {
             "message": "熱き勝負師たちのメインフェイズ開始時効果を発動しますか？",
         }
     ],
+    # -------------------------
+    # BP01 コメット
+    # -------------------------
+    "NJ-BP01-061": [  # 皇れお (CHANNEL)
+        {
+            "trigger": "on_activate_main",
+            "condition_per_turn": 1,
+            "type": "discard_then",
+            "target": "my_hand_select",
+            "message": "ログに置く手札を1枚選んでください",
+            "then_effects": [
+                {
+                    "type": "open_opp_color",
+                    "target": "opp_color_zone_select",
+                    "message": "表にする相手のカラーカードを選んでください",
+                }
+            ],
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["RED", "LIGHTBLUE"],
+            "type": "spawn_stage_from_log",
+            "target": "my_log_select",
+            "condition_name": "学園の保健室",
+            "condition_card_type": "STAGE",
+            "message": "【任意】ログから登場させる「学園の保健室」を選んでください",
+        },
+    ],
+    "NJ-BP01-062": [  # リゼ・ヘルエスタ (CHANNEL)
+        {
+            "trigger": "on_activate_main",
+            "condition_per_turn": 1,
+            "condition_requires_set_zone": True,
+            "type": "return_set_then_set",
+            "immediate": True,
+            "message": "セットエリアのカードを手札に戻しました",
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["LIGHTBLUE", "BLUE"],
+            "type": "log_to_set",
+            "target": "my_log_select",
+            "condition_name": "リゼ・ヘルエスタ",
+            "condition_card_type": "LIVER",
+            "condition_levels": [4, 5],
+            "message": "【任意】セットエリアに置くLv4かLv5の「リゼ・ヘルエスタ」を選んでください",
+        },
+    ],
+    "NJ-BP01-063": [  # 卯月コウ
+        {
+            "trigger": "on_stand",
+            "type": "deck_top_to_set",
+            "target": "candidate_select",
+            "candidate_source": {"source": "deck_top", "amount": 3, "filter": {}},
+            "bottom_rest_on_cancel": True,
+            "message": "【任意】セットエリアに置くカードを選んでください",
+        }
+    ],
+    "NJ-BP01-065": [  # 卯月コウ
+        {
+            "trigger": "on_my_turn_end",
+            "condition_state": "rest",
+            "type": "stand_target",
+            "target": "my_liver_select",
+            "condition_name": "魔界ノりりむ",
+            "condition_max_level": 1,
+            "message": "タテにする自分のLv1以下の「魔界ノりりむ」を選んでください",
+        }
+    ],
+    "NJ-BP01-066": [  # 笹木咲
+        {"trigger": "on_stand", "type": "draw", "amount": 1,
+         "message": "カードを1枚引きました"},
+    ],
+    "NJ-BP01-067": [  # 篠宮ゆの
+        {
+            "trigger": "on_destroyed_in_battle_in_opp_turn",
+            "condition_my_log_tag_count": {"tag": "#学園", "count": 4},
+            "type": "open_opp_color",
+            "target": "opp_color_zone_select",
+            "message": "表にする相手のカラーカードを選んでください",
+        }
+    ],
+    "NJ-BP01-068": [  # 篠宮ゆの
+        {
+            "trigger": "on_my_liver_color_call_success",
+            "condition_per_turn": 1,
+            "type": "stand_target",
+            "target": "my_liver_select",
+            "condition_tag": "#学園",
+            "exclude_name": "篠宮ゆの",
+            "message": "タテにする「篠宮ゆの」以外の自分の#学園 ライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-072": [  # 城瀬いすみ
+        {
+            "trigger": "on_my_liver_color_call_success",
+            "condition_per_turn": 1,
+            "type": "open_opp_color",
+            "target": "opp_color_zone_select",
+            "select_count": 2,
+            "message": "表にする相手のカラーカードを2枚選んでください",
+        }
+    ],
+    "NJ-BP01-073": [  # 皇れお
+        {
+            "trigger": "on_play",
+            "type": "deck_search_to_hand",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_search",
+                "filter": {"type": "STAGE", "name": "学園の保健室"},
+            },
+            "message": "【任意】手札に加える「学園の保健室」を選んでください",
+        }
+    ],
+    "NJ-BP01-074": [  # 皇れお
+        {
+            "trigger": "on_play",
+            "condition_my_log_has_names": ["篠宮ゆの", "城瀬いすみ", "花籠つばさ"],
+            "type": "gain_all_colors_this_turn",
+            "target": "self",
+            "message": "すべての色を得ました",
+        }
+    ],
+    "NJ-BP01-075": [  # 皇れお
+        {
+            "trigger": "on_my_liver_color_call_success",
+            "condition_per_turn": 1,
+            "type": "spawn_from_log",
+            "target": "my_log_select",
+            "condition_tag": "#学園",
+            "condition_card_type": "LIVER",
+            "condition_level_exact": 0,
+            "message": "【任意】ログから登場させるLv0の#学園 ライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-076": [  # 花籠つばさ
+        {
+            "trigger": "on_other_attacked",
+            "type": "sacrifice_self_to_cancel_attack",
+            "condition_state": "rest",
+            "exclude_attacked_name": "花籠つばさ",
+        }
+    ],
+    "NJ-BP01-078": [  # 花籠つばさ
+        {
+            "trigger": "on_my_liver_color_call_success",
+            "condition_per_turn": 1,
+            "type": "cast_event_from_log_then_bottom",
+            "target": "my_log_select",
+            "condition_name": "学園の校章",
+            "condition_card_type": "EVENT",
+            "message": "【任意】ログから発動する「学園の校章」を選んでください",
+        }
+    ],
+    "NJ-BP01-079": [  # 魔界ノりりむ
+        {
+            "trigger": "on_play",
+            "type": "deck_top_to_hand",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_top", "amount": 3,
+                "filter": {"event_or_name": "卯月コウ"},
+            },
+            "bottom_rest_on_cancel": True,
+            "message": "【任意】手札に加えるイベントか「卯月コウ」のライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-080": [  # 魔界ノりりむ
+        {"trigger": "on_attacked", "type": "blocker"},
+    ],
+    "NJ-BP01-081": [  # 魔界ノりりむ
+        {
+            "trigger": "on_my_turn_end",
+            "condition_state": "rest",
+            "type": "stand_target",
+            "target": "my_liver_select",
+            "condition_name": "卯月コウ",
+            "condition_max_level": 1,
+            "message": "タテにする自分のLv1以下の「卯月コウ」を選んでください",
+        }
+    ],
+    "NJ-BP01-083": [  # リゼ・ヘルエスタ
+        {
+            "trigger": "on_my_turn_end",
+            "condition_state": "rest",
+            "type": "deck_top_to_set",
+            "target": "candidate_select",
+            "candidate_source": {"source": "deck_top", "amount": 3, "filter": {}},
+            "bottom_rest_on_cancel": True,
+            "message": "【任意】セットエリアに置くカードを選んでください",
+        }
+    ],
+    "NJ-BP01-085": [  # リゼ・ヘルエスタ（防御応答で実装）
+        {"trigger": "passive", "type": "flip_own_color_to_cancel_color_call_once"},
+    ],
+    "NJ-BP01-086": [  # 一休み
+        {
+            "trigger": "on_play",
+            "condition_field_names_any": ["卯月コウ", "魔界ノりりむ"],
+            "type": "deck_top_to_set",
+            "target": "candidate_select",
+            "candidate_source": {"source": "deck_top", "amount": 3, "filter": {}},
+            "bottom_rest_on_cancel": True,
+            "message": "【任意】セットエリアに置くカードを選んでください",
+        }
+    ],
+    "NJ-BP01-087": [  # 学園の校章
+        {
+            "trigger": "on_play",
+            "type": "gain_all_colors",
+            "target": "my_liver_select",
+            "condition_tag": "#学園",
+            "message": "すべての色を得る自分の#学園 ライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-088": [  # 皇女の威光
+        {
+            "trigger": "on_play",
+            "type": "spawn_from_candidate",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "set_zone",
+                "filter": {"type": "LIVER", "tag": "#カーニバル", "max_level": 5},
+            },
+            "message": "【任意】セットエリアから登場させるLv5以下の#カーニバル ライバーを選んでください",
+        },
+        {
+            "trigger": "on_play",
+            "type": "opp_flip_controller_color",
+            "immediate": True,
+            "message": "相手に自分のカラーカードを表にさせます",
+        },
+    ],
+    "NJ-BP01-089": [  # 学園の保健室
+        {
+            "trigger": "on_my_liver_destroyed_in_opp_turn",
+            "condition_destroyed_tag": "#学園",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "このステージをログに置いてライバーをヨコで登場させる", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {"type": "log_stage_self", "immediate": True},
+                {"type": "respawn_destroyed_liver", "immediate": True},
+            ],
+            "message": "学園の保健室の効果を発動しますか？",
+        }
+    ],
+    "NJ-BP01-090": [  # Rainy Day
+        {
+            "trigger": "on_activate_main",
+            "condition_per_turn": 1,
+            "type": "absorb_deck_top",
+            "amount": 1,
+            "under_threshold": 3,
+            "threshold_effects": [
+                {"type": "send_stage_and_under_to_deck_bottom", "immediate": True},
+                {
+                    "type": "spawn_from_log",
+                    "target": "my_log_select",
+                    "condition_name": "リゼ・ヘルエスタ",
+                    "condition_card_type": "LIVER",
+                    "condition_max_level": 4,
+                    "message": "ログから登場させるLv4以下の「リゼ・ヘルエスタ」を選んでください",
+                },
+            ],
+            "message": "デッキからカードを下に置きました",
+        }
+    ],
 }
