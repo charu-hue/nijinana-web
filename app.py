@@ -2911,7 +2911,8 @@ def _resolve_candidate(room_id, pending, cand, eff_type, conds, ctx):
         if cid in board["deck"]:
             board["deck"].remove(cid)
             board["hand"].append(cid)
-        _bottom_deck_top_rest(board, ctx, keep_ids=(cid,))
+        if conds.get("rest_zone") != "deck_top":
+            _bottom_deck_top_rest(board, ctx, keep_ids=(cid,))
         return True
 
     if eff_type == "deck_top_spawn":

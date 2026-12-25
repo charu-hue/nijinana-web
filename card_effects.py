@@ -960,4 +960,350 @@ CARD_EFFECTS_DEF = {
             "message": "破壊された「でびでび・でびる」をこのカードの下に置きました",
         }
     ],
+    # -------------------------
+    # BP01 ルナ
+    # -------------------------
+    "NJ-BP01-031": [  # イブラヒム (CHANNEL)
+        {
+            "trigger": "on_activate_main",
+            "condition_per_turn": 1,
+            "type": "spawn_stage_from_hand",
+            "target": "my_hand_select",
+            "condition_name": "熱き勝負師たち",
+            "condition_card_type": "STAGE",
+            "message": "【任意】手札から登場させる「熱き勝負師たち」を選んでください",
+        },
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["LIGHTBLUE"],
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "all_same_level",
+            "then_effects": [
+                {
+                    "type": "send_to_log",
+                    "target": "opp_liver_select",
+                    "condition_power_max": 8000,
+                    "condition_state": "rest",
+                    "message": "ログに置く相手のパワー8000以下のヨコのライバーを選んでください",
+                }
+            ],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        },
+    ],
+    "NJ-BP01-036": [  # イブラヒム
+        {
+            "trigger": "on_play",
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "any_not_level_3",
+            "then_effects": [{"type": "log_self", "immediate": True}],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        }
+    ],
+    "NJ-BP01-038": [  # イブラヒム
+        {
+            "trigger": "on_play",
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "all_same_level",
+            "then_effects": [
+                {
+                    "type": "open_opp_color",
+                    "target": "opp_color_zone_select",
+                    "message": "表にする相手のカラーカードを選んでください",
+                },
+                {
+                    "type": "gain_all_colors",
+                    "target": "my_liver_select",
+                    "condition_tag": "#勝負師",
+                    "message": "すべての色を得る自分の#勝負師 ライバーを選んでください",
+                },
+            ],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        }
+    ],
+    "NJ-BP01-039": [  # イブラヒム
+        {
+            "trigger": "on_play",
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "all_same_level",
+            "then_effects": [
+                {
+                    "type": "spawn_from_log",
+                    "target": "my_log_select",
+                    "condition_tag": "#勝負師",
+                    "condition_card_type": "LIVER",
+                    "condition_max_level": 3,
+                    "spawn_state": "rest",
+                    "message": "【任意】ログからヨコで登場させるLv3以下の#勝負師 ライバーを選んでください",
+                }
+            ],
+            "else_effects": [
+                {
+                    "type": "open_opp_color",
+                    "target": "opp_color_zone_select",
+                    "message": "表にする相手のカラーカードを選んでください",
+                }
+            ],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        }
+    ],
+    "NJ-BP01-040": [  # 葛葉
+        {
+            "trigger": "on_play",
+            "condition_my_log_20_plus": True,
+            "type": "sp_call_self",
+            "target": "self",
+            "message": "SPコールしました",
+        }
+    ],
+    "NJ-BP01-045": [  # 早瀬走
+        {
+            "trigger": "on_color_call_success",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "このカードをログに置いて味方をタテにする", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {"type": "log_self", "immediate": True},
+                {
+                    "type": "stand_target",
+                    "target": "my_liver_select",
+                    "condition_same_tags_as_self": True,
+                    "condition_max_level": 5,
+                    "message": "タテにする同じ#を持つ自分のLv5以下のライバーを選んでください",
+                },
+            ],
+            "message": "早瀬走のカラーコール成功時効果を発動しますか？",
+        }
+    ],
+    "NJ-BP01-046": [  # 早瀬走
+        {
+            "trigger": "on_stand",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "このカードをログに置いて1枚引き、登場させる", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {"type": "log_self", "immediate": True},
+                {"type": "draw", "amount": 1, "immediate": True},
+                {
+                    "type": "spawn_from_hand",
+                    "target": "my_hand_select",
+                    "condition_same_tags_as_self": True,
+                    "condition_max_level": 5,
+                    "condition_card_type": "LIVER",
+                    "message": "【任意】手札から登場させる同じ#を持つLv5以下のライバーを選んでください",
+                },
+            ],
+            "message": "早瀬走のタテになった時効果を発動しますか？",
+        }
+    ],
+    "NJ-BP01-047": [  # 舞元啓介
+        {
+            "trigger": "on_play",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "手札1枚をログに置いてデッキ上3枚を見る", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {
+                    "type": "discard_then",
+                    "target": "my_hand_select",
+                    "message": "ログに置く手札を1枚選んでください",
+                    "then_effects": [
+                        {
+                            "type": "deck_top_to_hand",
+                            "target": "candidate_select",
+                            "candidate_source": {
+                                "source": "deck_top", "amount": 3,
+                                "filter": {"same_tag_as_source": True},
+                            },
+                            "bottom_rest_on_cancel": True,
+                            "message": "【任意】手札に加える同じ#を持つカードを選んでください",
+                        }
+                    ],
+                }
+            ],
+            "message": "舞元啓介の登場時効果を発動しますか？",
+        }
+    ],
+    "NJ-BP01-048": [  # 舞元啓介（デッキではLv3: card_level で実装）
+        {"trigger": "passive", "type": "level_3_in_deck"},
+    ],
+    "NJ-BP01-049": [  # 社築
+        {
+            "trigger": "on_play",
+            "type": "deck_top_distribute",
+            "target": "candidate_select",
+            "candidate_source": {"source": "deck_top", "amount": 3, "filter": {}},
+            "second_zone": "log",
+            "rest_zone": "deck_top",
+            "second_message": "ログに置くカードを選んでください（残りはデッキの上へ）",
+            "message": "手札に加えるカードを選んでください",
+        }
+    ],
+    "NJ-BP01-050": [  # 社築
+        {
+            "trigger": "on_play",
+            "type": "flip_and_check_own_colors",
+            "target": "opp_color_zone_select",
+            "require_hidden": True,
+            "then_effects": [
+                {
+                    "type": "deck_top_to_hand",
+                    "target": "candidate_select",
+                    "candidate_source": {"source": "deck_top", "amount": 2, "filter": {}},
+                    "rest_zone": "deck_top",
+                    "message": "手札に加えるカードを選んでください（残りはデッキの上へ）",
+                }
+            ],
+            "message": "表にする相手の裏のカラーカードを選んでください",
+        }
+    ],
+    "NJ-BP01-051": [  # レイン・パターソン
+        {
+            "trigger": "on_play",
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "all_level_3",
+            "then_effects": [
+                {"type": "draw", "amount": 1, "immediate": True},
+                {"type": "buff_self", "target": "self", "value": 4000},
+            ],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        }
+    ],
+    "NJ-BP01-052": [  # レイン・パターソン
+        {
+            "trigger": "on_activate_main",
+            "condition_per_turn": 1,
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "all_same_level",
+            "then_effects": [
+                {
+                    "type": "cannot_block",
+                    "target": "opp_liver_select",
+                    "message": "ブロッカーを発動できなくする相手のライバーを選んでください",
+                }
+            ],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        }
+    ],
+    "NJ-BP01-056": [  # 勝負師の祈り
+        {
+            "trigger": "on_play",
+            "type": "deck_top_spawn",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_top", "amount": 3,
+                "filter": {"type": "LIVER", "tag": "#勝負師", "max_level": 3},
+            },
+            "bottom_rest_on_cancel": True,
+            "message": "【任意】登場させるLv3以下の#勝負師 ライバーを選んでください（残りはデッキの下へ）",
+        }
+    ],
+    "NJ-BP01-057": [  # 虹の怪異
+        {
+            "trigger": "on_play",
+            "type": "open_then",
+            "target": "opp_color_zone_select",
+            "then_effects": [
+                {
+                    "type": "spawn_from_log",
+                    "target": "my_log_select",
+                    "condition_tag": "#オカルト",
+                    "condition_card_type": "LIVER",
+                    "condition_max_level": 2,
+                    "message": "【任意】ログから登場させるLv2以下の#オカルト ライバーを選んでください",
+                }
+            ],
+            "message": "表にする相手のカラーカードを選んでください",
+        }
+    ],
+    "NJ-BP01-058": [  # 早撃ち
+        {
+            "trigger": "on_play",
+            "type": "send_to_log",
+            "target": "opp_liver_select",
+            "condition_power_max": 6000,
+            "message": "ログに置く相手のパワー6000以下のライバーを選んでください",
+        },
+        {
+            "trigger": "on_play",
+            "type": "reveal_top_check",
+            "immediate": True,
+            "amount": 3,
+            "check": "all_same_level",
+            "then_effects": [
+                {
+                    "type": "send_to_log",
+                    "target": "opp_liver_select",
+                    "condition_power_max": 6000,
+                    "message": "さらにログに置く相手のパワー6000以下のライバーを選んでください",
+                }
+            ],
+            "message": "デッキの上から3枚を公開し、デッキの下に置きました",
+        },
+    ],
+    "NJ-BP01-060": [  # 熱き勝負師たち
+        {
+            "trigger": "on_main_phase_start",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "このステージをログに置いて判定する", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {"type": "log_stage_self", "immediate": True},
+                {
+                    "type": "reveal_top_check",
+                    "immediate": True,
+                    "amount": 3,
+                    "check": "all_same_level",
+                    "then_effects": [
+                        {
+                            "type": "spawn_from_candidate",
+                            "target": "candidate_select",
+                            "candidate_source": {
+                                "source": "hand_or_set",
+                                "filter": {"type": "LIVER", "tag": "#勝負師", "level_exact": 5},
+                            },
+                            "spawn_state": "rest",
+                            "message": "【任意】ヨコで登場させるLv5の#勝負師 ライバーを選んでください",
+                        }
+                    ],
+                },
+            ],
+            "message": "熱き勝負師たちのメインフェイズ開始時効果を発動しますか？",
+        }
+    ],
 }
