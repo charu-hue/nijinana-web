@@ -798,4 +798,166 @@ CARD_EFFECTS_DEF = {
             "message": "ログに置く相手のライバーを3体選んでください",
         }
     ],
+    # -------------------------
+    # BP01 ソル
+    # -------------------------
+    "NJ-BP01-002": [  # でびでび・でびる (CHANNEL)
+        # カラーコール中止は compute_defense_options で実装
+        {
+            "trigger": "channel_trigger",
+            "trigger_colors": ["PURPLE"],
+            "type": "deck_search_spawn",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_search",
+                "filter": {"type": "LIVER", "name": "でびでび・でびる", "max_level": 1},
+            },
+            "message": "【任意】デッキから登場させるLv1以下の「でびでび・でびる」を選んでください",
+        },
+    ],
+    "NJ-BP01-008": [  # 剣持刀也
+        {
+            "trigger": "on_battle_win",
+            "type": "stand_target",
+            "target": "my_liver_select",
+            "condition_tag": "#弾丸",
+            "exclude_name": "剣持刀也",
+            "message": "タテにする「剣持刀也」以外の#弾丸 ライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-011": [  # シェリン・バーガンディ
+        {
+            "trigger": "on_play",
+            "type": "declare_color",
+            "target": "candidate_select",
+            "candidate_source": {"source": "colors"},
+            "message": "色を1つ宣言してください",
+        }
+    ],
+    "NJ-BP01-012": [  # 鷹宮リオン
+        {
+            "trigger": "on_play",
+            "type": "deck_top_to_hand",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "deck_top", "amount": 3,
+                "filter": {"tags_any": ["#お嬢様", "#ふわふわ"]},
+            },
+            "bottom_rest_on_cancel": True,
+            "message": "【任意】手札に加える#お嬢様 か#ふわふわ のカードを選んでください",
+        }
+    ],
+    "NJ-BP01-013": [  # 鷹宮リオン（攻撃された味方+1000は宣言処理で自動）
+        {"trigger": "passive", "type": "attacked_ally_buff_1000_once_per_turn"},
+    ],
+    "NJ-BP01-014": [  # 鷹宮リオン
+        {
+            "trigger": "on_play",
+            "type": "confirm_then",
+            "target": "candidate_select",
+            "candidate_source": {
+                "source": "confirm",
+                "options": [
+                    {"label": "他の味方をログに置いて相手をログに置く", "value": "yes"},
+                    {"label": "発動しない", "value": "no"},
+                ],
+            },
+            "then_effects": [
+                {
+                    "type": "sacrifice_other_then",
+                    "target": "my_liver_select",
+                    "exclude_self": True,
+                    "message": "ログに置くこのカード以外の自分のライバーを選んでください",
+                    "then_effects": [
+                        {
+                            "type": "send_to_log",
+                            "target": "opp_liver_select",
+                            "condition_max_level": 2,
+                            "condition_state": "rest",
+                            "message": "ログに置く相手のLv2以下のヨコのライバーを選んでください",
+                        }
+                    ],
+                }
+            ],
+            "message": "鷹宮リオンの登場時効果を発動しますか？",
+        }
+    ],
+    "NJ-BP01-015": [  # 鷹宮リオン（防御応答で実装）
+        {"trigger": "passive", "type": "sacrifice_other_to_cancel_attack_once"},
+    ],
+    "NJ-BP01-019": [  # でびでび・でびる
+        {
+            "trigger": "on_logged_by_own_effect",
+            "type": "rest_and_freeze",
+            "target": "opp_liver_select",
+            "message": "ヨコにして次のスタートフェイズにタテにならなくする相手のライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-020": [  # でびでび・でびる
+        {
+            "trigger": "on_play",
+            "type": "stand_self_and_buff",
+            "target": "self",
+            "value": 2000,
+            "message": "タテになり、パワー+2000しました",
+        }
+    ],
+    "NJ-BP01-025": [  # レン ゾット
+        {"trigger": "on_attacked", "type": "blocker"},
+    ],
+    "NJ-BP01-026": [  # レン ゾット
+        {
+            "trigger": "on_play",
+            "type": "spawn_from_log",
+            "target": "my_log_select",
+            "condition_tag": "#ふわふわ",
+            "condition_card_type": "LIVER",
+            "condition_max_level": 1,
+            "spawn_state": "rest",
+            "bonus_rainbow_min": 6,
+            "bonus_spawn_count": 3,
+            "message": "【任意】ログからヨコで登場させるLv1以下の#ふわふわ ライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-027": [  # 寝かしつけ
+        {
+            "trigger": "on_play",
+            "type": "freeze_stand",
+            "target": "opp_liver_select",
+            "condition_state": "rest",
+            "message": "次のスタートフェイズにタテにならなくする相手のヨコのライバーを選んでください",
+        }
+    ],
+    "NJ-BP01-028": [  # 月夜にかかる魔法
+        {
+            "trigger": "on_play",
+            "condition_my_log_20_plus": True,
+            "type": "spawn_from_log_lv_sum",
+            "target": "my_log_select",
+            "spawn_names": ["でびでび・でびる", "鷹宮リオン"],
+            "lv_sum_max": 4,
+            "message": "【任意】ログから登場させるライバーを選んでください（Lv合計4以下、各1枚まで）",
+        }
+    ],
+    "NJ-BP01-029": [  # あくまのす
+        {
+            "trigger": "on_my_liver_destroyed_in_opp_turn",
+            "condition_destroyed_name": "でびでび・でびる",
+            "type": "absorb_destroyed_liver",
+            "under_threshold": 3,
+            "threshold_effects": [
+                {"type": "log_stage_self", "immediate": True},
+                {
+                    "type": "spawn_from_log",
+                    "target": "my_log_select",
+                    "condition_name": "でびでび・でびる",
+                    "condition_card_type": "LIVER",
+                    "condition_max_level": 3,
+                    "spawn_state": "rest",
+                    "message": "ログからヨコで登場させるLv3以下の「でびでび・でびる」を選んでください",
+                },
+            ],
+            "message": "破壊された「でびでび・でびる」をこのカードの下に置きました",
+        }
+    ],
 }

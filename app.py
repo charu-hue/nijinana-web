@@ -401,6 +401,14 @@ def process_pending_effects(room_id, advance=False):
 
     sid = pending["player_sid"]
     next_effect = pending["effects_queue"].pop(0)
+    if (
+        next_effect.get("bonus_rainbow_min") is not None
+        and next_effect.get("bonus_spawn_count")
+        and rainbow_count(game["board"][sid]) >= next_effect["bonus_rainbow_min"]
+    ):
+        pending.setdefault("context", {})["spawns_left"] = next_effect[
+            "bonus_spawn_count"
+        ]
     # 条件不成立の効果は不発として次へ
     if next_effect.get("condition_my_log_20_plus") and len(
         game["board"][sid]["log"]
