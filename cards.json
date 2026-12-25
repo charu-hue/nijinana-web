@@ -2429,5 +2429,44 @@
     "image_url": "static/images/NJ-BP01-122.jpg",
     "tags": ["#ゲーマー","#バンド"],
     "is_iris_one": false
+  },
+  {
+    "id": "NJ-BP01-124",
+    "name": "葛葉",
+    "type": "LIVER",
+    "class": "ルナ",
+    "level": 4,
+    "power": 10000,
+    "color": "RED, ORANGE, YELLOW, GREEN, LIGHTBLUE, BLUE, PURPLE",
+    "text": "―（使用制限：IRIS ONE）",
+    "image_url": "static/images/NJ-BP01-124.jpg",
+    "tags": ["#家族","#ゲーマー","#囚人","#メメント"],
+    "is_iris_one": true
+  },
+  {
+    "id": "NJ-BP01-125",
+    "name": "リゼ・ヘルエスタ",
+    "type": "LIVER",
+    "class": "コメット",
+    "level": 4,
+    "power": 10000,
+    "color": "RED, ORANGE, YELLOW, GREEN, LIGHTBLUE, BLUE, PURPLE",
+    "text": "―（使用制限：IRIS ONE）",
+    "image_url": "static/images/NJ-BP01-125.jpg",
+    "tags": ["#カーニバル","#クリエイター"],
+    "is_iris_one": true
+  },
+  {
+    "id": "NJ-BP01-126",
+    "name": "石神のぞみ",
+    "type": "LIVER",
+    "class": "ステラ",
+    "level": 4,
+    "power": 10000,
+    "color": "RED, ORANGE, YELLOW, GREEN, LIGHTBLUE, BLUE, PURPLE",
+    "text": "―（使用制限：IRIS ONE）",
+    "image_url": "static/images/NJ-BP01-126.jpg",
+    "tags": ["#特異性"],
+    "is_iris_one": true
   }
 ]
